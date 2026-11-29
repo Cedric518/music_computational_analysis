@@ -4,3 +4,4 @@ music_sheets/
 .DS_Store
 .old
 __pycache__/
+plots/

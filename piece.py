@@ -1,6 +1,6 @@
-from importlib.resources import path
 import xml.etree.ElementTree as ET
 from music21 import converter, pitch
+import numpy as np
 import warnings
 from pprint import pprint
 import pandas as pd
@@ -17,6 +17,7 @@ class Piece:
         self.transpose = self._check_transpose()
         self.notes, self.measure_mark = self.get_notes()
         self.starting_point_suggestion = self.get_starting_point_suggestion()
+        self.bar_lengths = self._get_bar_lengths()
         # self.R = self.get_R()
 
 
@@ -184,13 +185,15 @@ class Piece:
         #the following creates a DataFrame with columns = ('P1', '1') and values = starting=points
         basepoints = pd.DataFrame([pitch.midi for pitch in starting_points.values()]).T
         basepoints.columns = list(starting_points.keys()) 
-
+        basepoints.index = [(0,0)]
         #the data in this dataframe is midi number not, on the R.
         R_midi = pd.concat([basepoints, self.notes], ignore_index = False)
 
         #minus the start point so each point becomes relative to the origin
-        R = (R_midi - R_midi.loc[0]).ffill()
+        R = (R_midi - R_midi.iloc[0, :]).ffill()
 
+        #total movement
+        R['total_movement'] = R.sum(axis=1, numeric_only=True)
         #debugging purpose, this prints nameWithOctaves for verification of notes!!
         #print('NOTES')
         # with pd.option_context('display.max_rows', None, 'display.max_columns', None, 'display.width', 1000):
@@ -198,17 +201,42 @@ class Piece:
         
         return R
 
+    def get_info(self):
+        info = pd.DataFrame()
+        for col_name, data in self.notes.items():
+            info[col_name] = [data.notna().sum()]
+        
+        info.index = ['note_count']
+        print(info)
+        return info
+
     def get_R_total(self, R):
         return R.sum(axis = 1, numeric_only = True).to_frame(name='total_movements')
 
     #this function gives the amount of loops each voice has
     def get_loops(self, R, d = 12):
+        R = R.drop(columns=['total_movement'])
         loops = pd.DataFrame()
-        loops = R.where(abs(R) >= d, other = 0) // 12
+        loops = np.trunc(R.where(abs(R) >= d, other = 0) / 12)
         loops['total_loops'] = loops.sum(axis=1, numeric_only = True)
         return loops
-        
 
+    def _get_bar_lengths(self):
+        # {measure number: how many quarter notes that bar contains}
+        bar_lengths = {}
+        for part in self.score.parts:
+            for measure in part.getElementsByClass('Measure'):
+                length = measure.duration.quarterLength
+                # parts can disagree about the same bar (Ravel horns), so keep the longest
+                bar_lengths[measure.number] = max(length, bar_lengths.get(measure.number, 0))
+        return bar_lengths
+
+    def get_voice_labels(self):
+        labels = {}
+        for (part, voice), instruments in self.voices:
+            instruments = ' / '.join(sorted(instruments))
+            labels[(part, voice)] = f'{instruments}_{voice}'
+        return labels
 
 
 '''
