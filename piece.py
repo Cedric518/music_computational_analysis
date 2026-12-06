@@ -209,7 +209,7 @@ class Piece:
         print(info)
         return info
 
-    #this function returns the distance traveled rather than the directional movement (no negatives)
+    #this function returns how far the voice is farm its starting note at each moment rather than the directional movement (no negatives)
     def get_distance(self, R):
         R_dropped = R.drop(columns=['total_movement'])
         distance = pd.DataFrame()
@@ -232,7 +232,7 @@ class Piece:
         for part in self.score.parts:
             for measure in part.getElementsByClass('Measure'):
                 length = measure.duration.quarterLength
-                # parts can disagree about the same bar (Ravel horns), so keep the longest
+                # parts can disagree about the same bar, so keep the longest
                 bar_lengths[measure.number] = max(length, bar_lengths.get(measure.number, 0))
         return bar_lengths
 

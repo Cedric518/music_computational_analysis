@@ -12,106 +12,86 @@ def _set_style(ax):
     ax.grid(True, linestyle='--', alpha=0.5, zorder=1)
     ax.yaxis.set_major_locator(MaxNLocator(integer=True))
 
-#LOOPS------------------------------------------------------------------------------------------------------------------------------------------------------------------------------
-def plot_loops_separate(R, loops, bar_lengths):
+#SEPARATE------------------------------------------------------------------------------------------------------------------------------------------------------------------------------
+def plot_separate(data, bar_lengths):
     #xaxis
-    time_axis = _time_axis(loops, bar_lengths)
+    time_axis = _time_axis(data, bar_lengths)
     #axes
-    fig, axes = plt.subplots(len(loops.columns), sharex=True, figsize=(14, 2 * len(loops.columns)), layout='constrained')
+    fig, axes = plt.subplots(len(data.columns), sharex=True, figsize=(14, 2*len(data.columns)), layout='constrained')
     #styles
     for ax in axes:
         _set_style(ax)
 
+
     #plot values
-    for i, (col_name, col) in enumerate(loops.items()):
+    for i, (col_name, col) in enumerate(data.items()):
         axes[i].set_ylabel(str(col_name))
-        if col_name == 'total_loops':
+        if 'total' in col_name:
             axes[i].plot(time_axis, col.values, label=str(col_name), drawstyle='steps-post', color='black', zorder=3)
         else:
             axes[i].plot(time_axis, col.values, label=str(col_name), drawstyle='steps-post', alpha=0.8)
-
-    return fig
-def plot_loops_together(R, loops, bar_lengths):
-    #xaxis
-    time_axis = _time_axis(loops, bar_lengths)
-    #axes
-    fig, ax = plt.subplots(figsize=(14,9), layout='constrained')
-    #style
-    _set_style(ax)
-
-    #plot values
-    for col_name, col in loops.items():
-        if col_name == 'total_loops':
-            ax.plot(time_axis, col.values, label=str(col_name), drawstyle='steps-post', color='black', zorder=3)
-        else:
-            ax.plot(time_axis, col.values, label=str(col_name), drawstyle='steps-post', alpha=0.8)
-    ax.legend(loc='upper left', bbox_to_anchor=(1.01, 1), frameon=False)
-
-    return fig
-#MOVEMENTS------------------------------------------------------------------------------------------------------------------------------------------------------------------------------
-def plot_movement_separate(R, loops, bar_lengths):
-    #xaxis
-    time_axis = _time_axis(R, bar_lengths)
-    #axes
-    fig, axes = plt.subplots(len(R.columns), sharex=True, figsize=(14, 2 * len(R.columns)), layout='constrained')
-    #styles
-    for ax in axes:
-        _set_style(ax)
-
-    #plot values
-    for i, (col_name, col) in enumerate(R.items()):
-        axes[i].set_ylabel(str(col_name))
-        if col_name == 'total_movement':
-            axes[i].plot(time_axis, col.values, label=str(col_name), drawstyle='steps-post', color='black', zorder=3)
-        else:
-            axes[i].plot(time_axis, col.values, label=str(col_name), drawstyle='steps-post', alpha=0.8)
-    return fig
-
-def plot_movement_together(R, loops, bar_lengths):
-    #xaxis
-    time_axis = _time_axis(R, bar_lengths)
-    #axis
-    fig, ax = plt.subplots(figsize=(14,9), layout='constrained')
-    #style
-    _set_style(ax)
-
-    #plot values
-    for col_name, col in R.items():
-        if col_name == 'total_movement':
-            ax.plot(time_axis, col.values, label=str(col_name), drawstyle='steps-post', color='black', zorder=3)
-        else:
-            ax.plot(time_axis, col.values, label=str(col_name), drawstyle='steps-post', alpha=0.8)
-    ax.legend(loc='upper left', bbox_to_anchor=(1.01, 1), frameon=False)
-
     return fig
 
 #TOGETHER------------------------------------------------------------------------------------------------------------------------------------------------------------------------------
-def plot_compare_separate(R, loops, bar_lengths):
-    GRAY, BLUE = '#9a9893', '#2a78d6'
+def plot_together(data, bar_lengths):
     #xaxis
-    time_axis = _time_axis(R, bar_lengths)
-    #axes
-    if len(loops.columns) != len(R.columns):
-        raise ValueError('len(loops.columns) != len(R.columns)')
-    fig, axes = plt.subplots(len(loops.columns), sharex=True, figsize=(14, 2 * len(loops.columns)), layout='constrained')
-    #styles
-    for ax in axes:
-        _set_style(ax)
-        ax.yaxis.set_major_locator(MultipleLocator(12))
+    time_axis = _time_axis(data, bar_lengths)
+    #ax
+    fig, ax = plt.subplots(figsize=(14,9), layout='constrained')
+    #style
+    _set_style(ax)
 
-    for i, (col_name, col) in enumerate(R.items()):
-        axes[i].set_ylabel(str(col_name))
-        loop_col = loops.iloc[:, i]
-        axes[i].plot(time_axis, col.values, label=str(col_name), drawstyle='steps-post', color=GRAY, linewidth=1.2)
-        axes[i].plot(time_axis, loop_col.values * 12, label=str(col_name), drawstyle='steps-post', color=BLUE, linewidth=2, zorder=3)
-    axes[0].legend(['movement (R)', 'loops × 12'], loc='upper left', frameon=False)
-
+    #plot values
+    for col_name, col in data.items():
+        if 'total' in col_name:
+            ax.plot(time_axis, col.values, label=str(col_name), drawstyle='steps-post', color='black', zorder=3)
+        else:
+            ax.plot(time_axis, col.values, label=str(col_name), drawstyle='steps-post', alpha=0.8)
+    ax.legend(loc='upper left', bbox_to_anchor=(1.01, 1), frameon=False)
     return fig
 
-PLOT = {
-    ('loops', 'separate'): plot_loops_separate,
-    ('loops', 'together'): plot_loops_together,
-    ('movement', 'separate'): plot_movement_separate,
-    ('movement', 'together'): plot_movement_together,
-    ('compare', 'separate'): plot_compare_separate,
+#COMPARE------------------------------------------------------------------------------------------------------------------------------------------------------------------------------
+def plot_compare(data_set, bar_lengths, d=12):        
+    data1, *_ = data_set.values()
+    #xaxis
+    time_axis = _time_axis(data1, bar_lengths)
+    #axes
+    fig, axes = plt.subplots(len(data1.columns), sharex=True, figsize=(14, 2*len(data1.columns)), layout='constrained')
+    #style
+    for ax in axes:
+        _set_style(ax)
+        ax.yaxis.set_major_locator(MultipleLocator(d))
+    UNIT = {
+        'movement': 1,
+        'distance': 1,
+        'loops': d
+    }
+
+    COLOR = {
+        'movement': '#9a9893',
+        'distance': '#f47230',
+        'loops': '#2a78d6'
+    }
+
+    LABEL = {
+        'movement': 'movement',
+        'distance': 'distance',
+        'loops': f'loops × {d}'
+    }
+
+    for i, col_name in enumerate(data1.keys()):
+        axes[i].set_ylabel(str(col_name))
+
+    for data_type, data in data_set.items():
+        for i, (col_name, col) in enumerate(data.items()):
+            if axes[i].get_ylabel() == col_name:
+                axes[i].plot(time_axis, col.values * UNIT[data_type], label=LABEL[data_type], drawstyle='steps-post', color=COLOR[data_type], linewidth=1.2)
+            elif 'total' in col_name:
+                axes[i].plot(time_axis, col.values * UNIT[data_type], label=LABEL[data_type], drawstyle='steps-post', color=COLOR[data_type], linewidth=1.2)
+    axes[0].legend(loc='upper left', bbox_to_anchor=(1.01, 1), frameon=False)
+    return fig
+
+STYLE = {
+    'together': plot_together,
+    'separate': plot_separate,
 }
