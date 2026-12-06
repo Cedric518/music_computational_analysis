@@ -147,10 +147,10 @@ def main():
     if args.save:
         plots_dir = ROOT / 'plots'
         plots_dir.mkdir(exist_ok=True)
+        name = f"{Path(args.score).stem}_{'_'.join(args.data)}_{args.style}"
         if args.measures is not None:
-            save_to = plots_dir / f'{Path(args.score).stem}_{args.data}_{args.style}_{start}_to_{end}.png'
-        else:  
-            save_to = plots_dir / f'{Path(args.score).stem}_{args.data}_{args.style}.png'
+            name += f'_{start}_to_{end}'
+        save_to = plots_dir / f'{name}.png'
         save_to = _unique_path(save_to)
         fig.savefig(save_to)
         print(f'figure has been saved to {save_to}')
