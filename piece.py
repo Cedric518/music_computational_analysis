@@ -16,7 +16,6 @@ class Piece:
         self.voices = self._get_voices()
         self.transpose = self._check_transpose()
         self.notes, self.measure_mark = self.get_notes()
-        self.starting_point_suggestion = self.get_starting_point_suggestion()
         self.bar_lengths = self._get_bar_lengths()
         # self.R = self.get_R()
 
@@ -168,16 +167,15 @@ class Piece:
 
     #return the starting point (closet tonic to each voice)
     def get_starting_point_suggestion(self, d = 12):
-        medians = self.notes.median()    #takes each (p1,1) and find median of each column after all the NaN was filled
+        medians = self.notes.median()    #takes each (p1,1) and find median of each column before all the NaN was filled
         tonic = self.score.analyze('key').tonic.midi #analyze key gives most time
-        tonics = [i*12 + (tonic % d) for i in range((200//d))]
-        recommendations = []
+        tonics = [i*d + (tonic % d) for i in range((200//d))]
+        recommendations = {}
 
         #this loop finds the closet tonic to each voice.
         for part, median in medians.items():
             closest_idx = (pd.Series(tonics) - median).abs().idxmin()
-            recommendations.append((part, tonics[int(closest_idx)]))
-
+            recommendations[part]=tonics[int(closest_idx)]
         return recommendations
 
 # returns data where each voice is transposed according to the starting point, if d is passed then return modded
@@ -187,7 +185,8 @@ class Piece:
         basepoints.columns = list(starting_points.keys()) 
         basepoints.index = [(0,0)]
         #the data in this dataframe is midi number not, on the R.
-        R_midi = pd.concat([basepoints, self.notes], ignore_index = False)
+        #pass self.notes[list(starting_points.keys())] to only get the voices requested
+        R_midi = pd.concat([basepoints, self.notes[list(starting_points.keys())]], ignore_index = False)
 
         #minus the start point so each point becomes relative to the origin
         R = (R_midi - R_midi.iloc[0, :]).ffill()
@@ -210,15 +209,21 @@ class Piece:
         print(info)
         return info
 
-    def get_R_total(self, R):
-        return R.sum(axis = 1, numeric_only = True).to_frame(name='total_movements')
+    #this function returns the distance traveled rather than the directional movement (no negatives)
+    def get_distance(self, R):
+        R_dropped = R.drop(columns=['total_movement'])
+        distance = pd.DataFrame()
+        distance = R_dropped.abs()
+        distance['total_distance'] = distance.sum(axis=1, numeric_only=True)
+        return distance
+
 
     #this function gives the amount of loops each voice has
-    def get_loops(self, R, d = 12):
-        R = R.drop(columns=['total_movement'])
+    def get_loops(self, R, d):
+        R_dropped = R.drop(columns=['total_movement'])
         loops = pd.DataFrame()
-        loops = np.trunc(R.where(abs(R) >= d, other = 0) / 12)
-        loops['total_loops'] = loops.sum(axis=1, numeric_only = True)
+        loops = np.trunc(R_dropped.where(abs(R_dropped) >= d, other = 0) / d)
+        loops['total_loops'] = loops.sum(axis=1, numeric_only=True)
         return loops
 
     def _get_bar_lengths(self):

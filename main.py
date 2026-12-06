@@ -11,7 +11,7 @@ import matplotlib.pyplot as plt
 def ask_starting_points(suggestions, labels):
     starting_points = {}
     print('input midi number or pitch name with octave for starting point: \n part | enter for default (suggested by software)')
-    for (instrument_number, part), suggestion in suggestions:
+    for (instrument_number, part), suggestion in suggestions.items():
         while True:
             #accept user input, default to suggestion (press enter)
             answer = input(f'{labels[(instrument_number, part)]} | [{pitch.Pitch(suggestion)}|{suggestion}]: ').strip() or str(suggestion)
@@ -48,12 +48,15 @@ def main():
     parser = argparse.ArgumentParser(description='Analyse a score and plot its loops')
     parser.add_argument('score', help='file name inside music_sheets/')
     parser.add_argument('data', choices=['loops', 'movement', 'compare'], help = 'types of data, loops, movement, or compare')
+    parser.add_argument('--modulo', nargs='?', type=int, default=12, help='determine how many semitones create a loop')
     parser.add_argument('--style', choices=['separate', 'together'], help='separate or together', default='separate')
     parser.add_argument('-s', '--save', action='store_true', help='save the plot as a PNG instead of showing it')
     parser.add_argument('-m', '--measures', nargs=2, type=int, metavar=('START', 'END'), help='only show these measures, e.g. --measures 30 40')
     parser.add_argument('-d', '--default', action='store_true', help='use the suggested starting points without asking')
+    group = parser.add_mutually_exclusive_group()
+    group.add_argument('-i', '--include', nargs='+', metavar='VOICE', help='only include these voices, e.g. --include Piano_1 Violin_1')
+    group.add_argument('-x', '--exclude', nargs='+', metavar='VOICE', help='exclude these voices, e.g. --exclude Piano_1 Violin_1')
     args = parser.parse_args()
-
     if (args.data, args.style) not in PLOT:
         parser.error('compare only has the separate style')
 
@@ -62,18 +65,38 @@ def main():
     file_path = ROOT / 'music_sheets' / args.score
     piece = Piece(file_path)
 
-    #get starting points from user input
+    #change columns name from ('P1', '1') to Piano_1 format for user
     labels = piece.get_voice_labels()
-    if args.default:
-        starting_points = {key: pitch.Pitch(suggestion) for key, suggestion in piece.starting_point_suggestion}
+
+    # only leave the voices requested
+    unknown = []
+    if args.include:
+        chosen = [key for key, name in labels.items() if name in args.include]
+        unknown = [name for name in args.include if name not in labels.values()]
+    elif args.exclude:
+        chosen = [key for key, name in labels.items() if name not in args.exclude]
+        unknown = [name for name in args.exclude if name not in labels.values()]
     else:
-        starting_points = ask_starting_points(piece.starting_point_suggestion, labels)
+        chosen = list(labels)
+    
+    if unknown:
+        parser.error(f"unknown voices: {', '.join(unknown)}. Choose from: {', '.join(list(labels.values()))}")
+    if not chosen:
+        parser.error(f"every voice was excluded, nothing left to plot. Choose from {', '.join(list(labels.values()))}")
+
+    # get starting points from user input
+    suggestions = {key: s for key, s in piece.get_starting_point_suggestion(args.modulo).items() if key in chosen}
+    if args.default:
+        starting_points = {key: pitch.Pitch(suggestion) for key, suggestion in suggestions.items()}
+    else:
+        starting_points = ask_starting_points(suggestions, labels)
 
     #get data
     R = piece.get_R(starting_points)
-    loops = piece.get_loops(R)
+    loops = piece.get_loops(R, args.modulo)
 
-    #getting the only measures
+
+    # only leave the measures requested
     if args.measures is not None:
         start, end = args.measures
         if start > end:
@@ -82,16 +105,16 @@ def main():
         R = R[keep]
         loops = loops[keep]
 
-
     fig = PLOT[(args.data, args.style)](R.rename(columns=labels), loops.rename(columns=labels), piece.bar_lengths)
     if args.save:
         plots_dir = ROOT / 'plots'
         plots_dir.mkdir(exist_ok=True)
         if args.measures is not None:
-            fig.savefig(plots_dir / f'{Path(args.score).stem}_{args.data}_{args.style}_{start}_to_{end}.png')  
+            save_to = plots_dir / f'{Path(args.score).stem}_{args.data}_{args.style}_{start}_to_{end}.png'
         else:  
-            fig.savefig(plots_dir / f'{Path(args.score).stem}_{args.data}_{args.style}.png')    
-        print(f'figure has been saved to {Path(args.score).stem}_{args.data}_{args.style}.png')
+            save_to = plots_dir / f'{Path(args.score).stem}_{args.data}_{args.style}.png'
+        fig.savefig(save_to)
+        print(f'figure has been saved to {save_to}')
     else:
         plt.show()
 
